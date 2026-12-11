@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { CLAUDE_PROJECTS_DIR } from "./paths";
 import {
   addUsage,
+  canonicalModel,
   emptyUsage,
   numberOrZero,
   readNewLinesStream,
@@ -46,8 +47,12 @@ function usageOfRecord(record: unknown): {
   if (outer.type !== "assistant") return null;
   if (typeof outer.message !== "object" || outer.message === null) return null;
   const message = outer.message as { id?: unknown; model?: unknown; usage?: unknown };
-  const model = message.model;
-  if (typeof model !== "string" || !model.startsWith("claude")) return null;
+  const rawModel = message.model;
+  if (typeof rawModel !== "string") return null;
+  // Canonicalize before the filter, so a provider-qualified name
+  // ("anthropic/claude-opus-5-5") counts too.
+  const model = canonicalModel(rawModel);
+  if (!model.startsWith("claude")) return null;
   const ts = typeof outer.timestamp === "string" ? Date.parse(outer.timestamp) : NaN;
   if (!Number.isFinite(ts)) return null;
   if (typeof message.usage !== "object" || message.usage === null) return null;

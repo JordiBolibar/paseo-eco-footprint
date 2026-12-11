@@ -51,15 +51,50 @@ export function numberOrZero(value: unknown): number {
 }
 
 // The same underlying model can reach the ledger under several names: a
-// config alias, a provider name, a name learned from Paseo. Map every known
-// alias to one canonical name so the report shows a single row per model.
+// config alias (mistral-vibe-cli-latest is mistral-medium-3.5 in
+// ~/.vibe/config.toml), a dated checkpoint (mistral-large-4-0), or a name
+// learned from Paseo. Map every known alias to one canonical name so the
+// report shows a single row per model.
 const MODEL_ALIASES: Record<string, string> = {
   "zai-glm-5-3": "glm-5-3",
+  "zai-glm-5-2": "glm-5-2",
+  "zai-glm-5": "glm-5",
+  "zai-glm-latest": "glm-latest",
+  "mistral-large-4-0": "mistral-large-4",
+  "mistral-vibe-cli-latest": "mistral-medium-3.5",
+  "devstral-small-latest": "devstral-small",
 };
 
-/** The canonical name of a model: known aliases collapse into one. */
+// A trailing -YYYYMMDD is a dated checkpoint of the same model
+// (claude-haiku-4-5-20251001 = claude-haiku-4-5). Only strip it when the
+// three groups form a real calendar date.
+const DATE_SUFFIX = /-(\d{4})(\d{2})(\d{2})$/;
+
+/** The canonical name of a model: provider prefixes, dated checkpoints and
+ * known aliases collapse into one. */
 export function canonicalModel(model: string): string {
-  return MODEL_ALIASES[model] ?? model;
+  let name = model.trim();
+  // Provider-qualified names ("mistral-vibe/mistral-large-4-0"): the model
+  // is the part after the last slash. A name that is only a prefix keeps
+  // its original form.
+  const slash = name.lastIndexOf("/");
+  if (slash !== -1 && slash < name.length - 1) name = name.slice(slash + 1);
+  const dated = DATE_SUFFIX.exec(name);
+  if (dated) {
+    const year = Number(dated[1]);
+    const month = Number(dated[2]);
+    const day = Number(dated[3]);
+    // Round-trip through Date.UTC: rejects impossible dates like Feb 30.
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month - 1 &&
+      date.getUTCDate() === day
+    ) {
+      name = name.slice(0, dated.index);
+    }
+  }
+  return MODEL_ALIASES[name] ?? name;
 }
 
 // Read files in chunks instead of one buffer: Claude Code session logs can

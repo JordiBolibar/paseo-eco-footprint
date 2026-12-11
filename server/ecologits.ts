@@ -39,11 +39,14 @@ export interface ModelImpacts {
   estimated: boolean;
 }
 
-/** Model name to EcoLogits model name. */
+/** Model name to EcoLogits model name: the Mistral deployment name when
+ * registered — the GLM models are registered as "zai-glm-*" while their
+ * canonical names are "glm-*", and the deployment entry is the one with
+ * the measured throughput override. */
 function ecologitsModelName(model: string, provider: Provider): string {
-  // GLM 5.3 is registered under the name of Mistral's deployment of it.
-  if (provider === "mistralai" && model === "glm-5-3") return "zai-glm-5-3";
-  return model;
+  if (provider !== "mistralai") return model;
+  const deployed = `zai-${model}`;
+  return models.findModel(provider, deployed) ? deployed : model;
 }
 
 /** The zone used for the estimates: the setting when registered, else the

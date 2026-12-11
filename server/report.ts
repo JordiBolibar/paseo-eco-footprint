@@ -1,7 +1,7 @@
 import type { RpcOutput } from "@getpaseo/plugin";
 import { footprintReportRpc } from "../shared/report";
 import { computeModelImpacts, resolveZone, zoneIsProviderDefault } from "./ecologits";
-import { addUsage, emptyUsage, type UsageTotals } from "./journals";
+import { addUsage, canonicalModel, emptyUsage, type UsageTotals } from "./journals";
 import type { LedgerEntry } from "./ledger";
 import type { EcoSettings } from "./settings";
 
@@ -160,10 +160,13 @@ export function buildReport(
       models = new Map();
       byDay.set(day, models);
     }
-    let usage = models.get(entry.model);
+    // Canonicalize at read time too: entries written before an alias was
+    // added still merge into the same model row.
+    const model = canonicalModel(entry.model);
+    let usage = models.get(model);
     if (!usage) {
       usage = emptyUsage();
-      models.set(entry.model, usage);
+      models.set(model, usage);
     }
     addUsage(usage, entry.usage);
     if (entry.history) historyEstimated = true;
@@ -211,7 +214,7 @@ export function buildReport(
     timezone,
     zone,
     zoneIsDefault: zoneIsProviderDefault(settings.electricityMixZone),
-    defaultModel: settings.defaultModel,
+    defaultModel: canonicalModel(settings.defaultModel),
     models: modelNames,
     daily,
     weekly,

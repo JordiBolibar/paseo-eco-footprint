@@ -22,7 +22,8 @@ const impactsSchema = z.object({
 });
 
 const modelImpactsSchema = z.object({
-  /** Model name as recorded (e.g. "glm-5-3") or "unknown". */
+  /** Canonical model name (e.g. "glm-5-3"): aliases and dated checkpoints
+   * are collapsed into one row per model. */
   model: z.string(),
   /** False when the model was not registered in EcoLogits and the default
    * parameter count from settings was used instead. */
