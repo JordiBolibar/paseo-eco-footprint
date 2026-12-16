@@ -4,6 +4,7 @@ import { Icon } from "@getpaseo/plugin/client/react-native";
 import { useCallback, useState } from "react";
 import {
   Pressable,
+  ScrollView,
   Text,
   View,
   type LayoutChangeEvent,
@@ -149,6 +150,12 @@ export function FootprintPopover({ theme, layout, openScreen }: PluginPopoverPro
     gap: 12,
     padding: layout.compact ? 16 : 12,
     width: layout.compact ? undefined : 320,
+    // The host frame caps the popover at maxHeight 440 (min(440, window height -
+    // 16)) with overflow hidden and no scrolling, and adds its own padding and
+    // border on top. Cap the whole popover below that and let the middle
+    // ScrollView shrink, so the content scrolls and the header (period
+    // switcher) and footer (Details) stay reachable.
+    maxHeight: 400,
     backgroundColor: theme.colors.surface1,
   };
 
@@ -190,32 +197,35 @@ export function FootprintPopover({ theme, layout, openScreen }: PluginPopoverPro
           accessibilityLabel="Period"
         />
       </View>
-      <Headline theme={theme} kind={kind} periods={periods} index={selected} heroSize={22} />
-      {kind === "daily" && typical.activeDays > 0 ? (
-        <>
-          <Text style={{ fontSize: FONT.caption, color: theme.colors.foregroundMuted }}>
-            {`Typical day ${formatCo2e(typical.co2eG)} · median of ${typical.activeDays} active days in ${TYPICAL_DAYS}`}
-          </Text>
-          <Text style={{ fontSize: FONT.caption, color: theme.colors.foregroundMuted }}>
-            Sidebar bar: the fill is today's CO2e, split by model; the line marks the typical day.
-          </Text>
-        </>
-      ) : null}
-      <PeriodBars
-        theme={theme}
-        kind={kind}
-        periods={periods}
-        order={data.models}
-        selected={selected}
-        onSelect={setPicked}
-        height={52}
-        labelEvery={kind === "daily" ? 7 : kind === "weekly" ? 4 : 3}
-      />
-      <Legend theme={theme} order={data.models} periods={periods} />
-      <View style={{ height: 1, backgroundColor: theme.colors.border }} />
-      <ModelList theme={theme} order={data.models} period={periods[selected]} />
-      <Equivalents theme={theme} period={periods[selected]} />
-      <XerjSavingsRow theme={theme} period={periods[selected]} />
+      {/* Takes the space left inside the capped root; scrolls when the content is taller. */}
+      <ScrollView style={{ flexShrink: 1, minHeight: 0 }} contentContainerStyle={{ gap: 12 }}>
+        <Headline theme={theme} kind={kind} periods={periods} index={selected} heroSize={22} />
+        {kind === "daily" && typical.activeDays > 0 ? (
+          <>
+            <Text style={{ fontSize: FONT.caption, color: theme.colors.foregroundMuted }}>
+              {`Typical day ${formatCo2e(typical.co2eG)} · median of ${typical.activeDays} active days in ${TYPICAL_DAYS}`}
+            </Text>
+            <Text style={{ fontSize: FONT.caption, color: theme.colors.foregroundMuted }}>
+              Sidebar bar: the fill is today's CO2e, split by model; the line marks the typical day.
+            </Text>
+          </>
+        ) : null}
+        <PeriodBars
+          theme={theme}
+          kind={kind}
+          periods={periods}
+          order={data.models}
+          selected={selected}
+          onSelect={setPicked}
+          height={52}
+          labelEvery={kind === "daily" ? 7 : kind === "weekly" ? 4 : 3}
+        />
+        <Legend theme={theme} order={data.models} periods={periods} />
+        <View style={{ height: 1, backgroundColor: theme.colors.border }} />
+        <ModelList theme={theme} order={data.models} period={periods[selected]} />
+        <Equivalents theme={theme} period={periods[selected]} />
+        <XerjSavingsRow theme={theme} period={periods[selected]} />
+      </ScrollView>
       <Footer theme={theme} report={data} onMore={() => openScreen({ screenId: "footprint" })} />
     </View>
   );
