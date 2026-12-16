@@ -40,6 +40,22 @@ alpha-3 zone in the plugin settings to override them. Other models not in the
 EcoLogits data are estimated from a default parameter count (setting) and
 marked "est." in the UI.
 
+## XERJ savings (estimate)
+
+A separate, failure-isolated scan pass over the same journals detects XERJ
+search calls (MCP `mcp_xerj` tools and `xerj search` in bash), measures the
+tokens returned and the cited files opened right after, and stores raw
+per-call records in `~/.paseo/plugin-data/eco-footprint/xerj.jsonl` with its
+own state file (`xerj-state.json`: offsets, pending intents, open follow-up
+windows). At report time each search is compared against a typical file hunt
+measured in your own journals (median of 213 hunts: 7,300 tokens, 8 read-only
+calls, measured 2026-12-16), minus what XERJ returned and the follow-up reads.
+Energy and CO2e value only the avoided model turns (about 225 output tokens
+each; the p25-p75 range 114-819 scales the Wh by about 0.5x-3.6x) with the
+same EcoLogits method as the footprint. Shown as a range, never subtracted from
+the measured footprint. XERJ's own energy and off-machine rerank are not
+counted.
+
 ## Limits
 
 - Estimates from a model, not measurements. Read them as orders of magnitude.

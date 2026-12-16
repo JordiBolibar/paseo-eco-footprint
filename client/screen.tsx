@@ -9,6 +9,7 @@ import { Legend, PERIOD_OPTIONS, PeriodBars, Segmented, SwatchDot } from "./char
 import {
   CURRENT_LABEL,
   formatAgo,
+  formatApprox,
   formatCo2e,
   formatEnergy,
   formatPercent,
@@ -210,6 +211,62 @@ function Efficiency({
   );
 }
 
+/**
+ * Estimated XERJ savings for the selected period. A counterfactual, shown as
+ * a range and kept apart from the measured footprint: never subtracted
+ * from it. Muted ink, no green: information, not a score.
+ */
+function XerjSavings({
+  theme,
+  period,
+  baseline,
+}: {
+  theme: PluginTheme;
+  period: FootprintPeriod;
+  baseline: FootprintReport["xerjBaseline"];
+}) {
+  const xerj = period.xerj;
+  return (
+    <Card theme={theme} title="XERJ savings (estimate)">
+      {xerj.searches === 0 ? (
+        <Text style={{ fontSize: FONT.body, color: theme.colors.foregroundMuted }}>
+          No XERJ searches in this period.
+        </Text>
+      ) : (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 12, columnGap: 16 }}>
+          <Stat
+            theme={theme}
+            label="Searches"
+            value={`${xerj.searches}`}
+            detail={`${xerj.withHits} with results`}
+          />
+          <Stat
+            theme={theme}
+            label="Returned to agents"
+            value={formatTokens(xerj.returnedTokens)}
+            detail={`plus ${formatTokens(xerj.followupTokens)} read after`}
+          />
+          <Stat
+            theme={theme}
+            label="Reading avoided"
+            value={`about ${formatApprox(xerj.savedContextTokens.mid)}`}
+            detail={`range ${formatTokens(xerj.savedContextTokens.low)} to ${formatTokens(xerj.savedContextTokens.high)} tokens`}
+          />
+          <Stat
+            theme={theme}
+            label="Energy not used"
+            value={`about ${formatEnergy(xerj.energyWh.mid)}`}
+            detail={`${formatCo2e(xerj.gwpGco2eq.mid)} CO2e, range ${formatEnergy(xerj.energyWh.low)} to ${formatEnergy(xerj.energyWh.high)}`}
+          />
+        </View>
+      )}
+      <Text style={{ fontSize: FONT.caption, color: theme.colors.foregroundMuted }}>
+        {`Estimate, not a measurement. Without XERJ, a typical file hunt in your own sessions costs about ${formatTokens(baseline.huntTokens.mid)} tokens and ${baseline.huntCalls.mid} tool calls (median of ${baseline.sampleSize} hunts, measured ${baseline.measuredOn}). The saving is that, minus what XERJ returned and the files opened after the search. Energy counts only the model turns not needed (about ${baseline.outputTokensPerCall} output tokens each), because the footprint above counts output tokens only. XERJ's own energy is not counted.`}
+      </Text>
+    </Card>
+  );
+}
+
 /** Plain-word notes about what the numbers are and are not. */function Methodology({ theme, report }: { theme: PluginTheme; report: FootprintReport }) {
   const lines = [
     "These are estimates from a model, not measurements. Read them as orders of magnitude.",
@@ -222,6 +279,10 @@ function Efficiency({
     "Other models that are not in the EcoLogits data are estimated from a default size and marked \"est.\".",
     "Mistral GLM models take their throughput from a small table of OpenRouter measurements inside the plugin, because their EcoLogits entries have none.",
     "Mistral Large 4 is not in the EcoLogits data yet, so its official size (1.05T total / 52B active) and measured OpenRouter throughput come from a small local table.",
+    `XERJ savings compare each search with a typical file hunt measured in your own journals (median of ${report.xerjBaseline.sampleSize} hunts, 3 or more read-only calls in a row).`,
+    "Saved reading is shown in tokens only. Energy and CO2e use the avoided model turns, valued with the same EcoLogits method as the footprint.",
+    "Searches that returned no file, and sessions where XERJ was down, count as searches with no saving.",
+    "Reranked searches send text off the machine. That cost is not counted.",
   ];
   if (report.historyEstimated) {
     lines.push(
@@ -329,6 +390,7 @@ function Body({
             <ModelList theme={theme} order={report.models} period={period} />
           </Card>
           <Efficiency theme={theme} order={report.models} period={period} />
+          <XerjSavings theme={theme} period={period} baseline={report.xerjBaseline} />
         </>
       ) : null}
 

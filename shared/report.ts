@@ -31,11 +31,40 @@ const modelImpactsSchema = z.object({
   impacts: impactsSchema,
 });
 
+const tripleSchema = z.object({
+  low: z.number(),
+  mid: z.number(),
+  high: z.number(),
+});
+
+// XERJ savings: raw per-search measurements rolled up per period, with the
+// estimate as a low/mid/high range. Estimates, never subtracted from the
+// measured footprint above.
+const xerjSchema = z.object({
+  /** XERJ search calls in the period (CLI and MCP). */
+  searches: z.number(),
+  /** Searches that returned at least one cited file. */
+  withHits: z.number(),
+  /** Tokens XERJ returned to the agents (chars / 4). */
+  returnedTokens: z.number(),
+  /** Tokens of cited files the agents opened right after (chars / 4). */
+  followupTokens: z.number(),
+  /** Estimated context tokens not read (input side). No energy attached. */
+  savedContextTokens: tripleSchema,
+  /** Estimated model turns not needed. */
+  avoidedCalls: tripleSchema,
+  /** EcoLogits energy (Wh) of the avoided turns' output tokens. */
+  energyWh: tripleSchema,
+  /** CO2e (g, usage + embodied) of the avoided turns' output tokens. */
+  gwpGco2eq: tripleSchema,
+});
+
 const periodSchema = z.object({
   /** "2026-10-12" for days and weeks (the Monday), "2026-10" for months. */
   period: z.string(),
   impacts: impactsSchema,
   models: z.array(modelImpactsSchema),
+  xerj: xerjSchema,
 });
 
 export const footprintReportRpc = defineRpc({
@@ -70,5 +99,14 @@ export const footprintReportRpc = defineRpc({
     historyEstimated: z.boolean(),
     /** Set when the latest refresh failed and an older report is served. */
     refreshError: z.string().nullable(),
+    /** The hunt baseline behind the XERJ savings estimate, so the UI shows
+     * the measured numbers instead of hard-coded text. */
+    xerjBaseline: z.object({
+      huntTokens: tripleSchema,
+      huntCalls: tripleSchema,
+      outputTokensPerCall: z.number(),
+      sampleSize: z.number(),
+      measuredOn: z.string(),
+    }),
   }),
 });

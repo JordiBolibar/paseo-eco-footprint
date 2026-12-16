@@ -40,6 +40,15 @@ export function formatPercent(fraction: number): string {
   return `${Math.round(percent)}%`;
 }
 
+/** "3,900": an estimate rounded to two significant digits, then the usual
+ * token formatting. */
+export function formatApprox(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  if (value < 10) return `${Math.round(value * 10) / 10}`;
+  const factor = 10 ** (Math.floor(Math.log10(value)) - 1);
+  return formatTokens(Math.round(value / factor) * factor);
+}
+
 function parseKey(key: string): { year: number; month: number; day: number } {
   const [year = 1970, month = 1, day = 1] = key.split("-").map(Number);
   return { year, month, day };

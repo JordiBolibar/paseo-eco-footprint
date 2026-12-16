@@ -4,6 +4,7 @@ import { computeModelImpacts, resolveZone, zoneIsProviderDefault } from "./ecolo
 import { addUsage, canonicalModel, emptyUsage, type UsageTotals } from "./journals";
 import type { LedgerEntry } from "./ledger";
 import type { EcoSettings } from "./settings";
+import { estimateXerj, XERJ_BASELINE_META, type XerjCall } from "./xerj";
 
 export type FootprintReport = RpcOutput<typeof footprintReportRpc>;
 
@@ -102,11 +103,22 @@ function mergeModels(byDay: Map<string, ModelMap>, days: readonly string[]): Mod
   return merged;
 }
 
+/** The XERJ calls of the given days, in the same merge pattern as models. */
+function collectXerj(byDay: Map<string, XerjCall[]>, days: readonly string[]): XerjCall[] {
+  const collected: XerjCall[] = [];
+  for (const day of days) {
+    const calls = byDay.get(day);
+    if (calls) collected.push(...calls);
+  }
+  return collected;
+}
+
 function periodOf(
   period: string,
   models: ModelMap,
   settings: EcoSettings,
   zone: string,
+  xerjCalls: readonly XerjCall[] = [],
 ): FootprintReport["daily"][number] {
   const perModel = [...models.entries()]
     .map(([model, usage]) => {
@@ -135,13 +147,14 @@ function periodOf(
     totals.gwpGco2eq += entry.impacts.gwpGco2eq;
     totals.gwpEmbodiedGco2eq += entry.impacts.gwpEmbodiedGco2eq;
   }
-  return { period, impacts: totals, models: perModel };
+  return { period, impacts: totals, models: perModel, xerj: estimateXerj(xerjCalls, settings, zone) };
 }
 
 export function buildReport(
   entries: LedgerEntry[],
   settings: EcoSettings,
   timezone: string,
+  xerjCalls: XerjCall[] = [],
 ): FootprintReport {
   const today = localToday(timezone);
   const months = monthKeys(today, SERIES_LENGTH.monthly);
@@ -172,31 +185,38 @@ export function buildReport(
     if (entry.history) historyEstimated = true;
   }
 
+  // XERJ calls per local day, same windowing as the usage. Backfilled XERJ
+  // history has no daily split either, so it raises the same flag.
+  const xerjByDay = new Map<string, XerjCall[]>();
+  for (const call of xerjCalls) {
+    if (call.ts < oldestMs) continue;
+    if (call.history) historyEstimated = true;
+    const day = localDayKey(call.ts, timezone);
+    let dayCalls = xerjByDay.get(day);
+    if (!dayCalls) {
+      dayCalls = [];
+      xerjByDay.set(day, dayCalls);
+    }
+    dayCalls.push(call);
+  }
+
   const daily = dayKeys(today, SERIES_LENGTH.daily).map((day) =>
-    periodOf(day, mergeModels(byDay, [day]), settings, zone),
+    periodOf(day, mergeModels(byDay, [day]), settings, zone, collectXerj(xerjByDay, [day])),
   );
-  const weekly = weekKeys(today, SERIES_LENGTH.weekly).map((monday) =>
-    periodOf(
-      monday,
-      mergeModels(
-        byDay,
-        Array.from({ length: 7 }, (_, i) => msDayKey(keyMs(monday) + i * DAY_MS)),
-      ),
-      settings,
-      zone,
-    ),
-  );
-  const monthly = months.map((month) =>
-    periodOf(
+  const weekly = weekKeys(today, SERIES_LENGTH.weekly).map((monday) => {
+    const days = Array.from({ length: 7 }, (_, i) => msDayKey(keyMs(monday) + i * DAY_MS));
+    return periodOf(monday, mergeModels(byDay, days), settings, zone, collectXerj(xerjByDay, days));
+  });
+  const monthly = months.map((month) => {
+    const days = [...byDay.keys()].filter((day) => day.startsWith(`${month}-`));
+    return periodOf(
       month,
-      mergeModels(
-        byDay,
-        [...byDay.keys()].filter((day) => day.startsWith(`${month}-`)),
-      ),
+      mergeModels(byDay, days),
       settings,
       zone,
-    ),
-  );
+      collectXerj(xerjByDay, [...xerjByDay.keys()].filter((day) => day.startsWith(`${month}-`))),
+    );
+  });
 
   // Every model seen in the report, heaviest first: a stable order for colors.
   const allModels = mergeModels(byDay, [...byDay.keys()]);
@@ -221,6 +241,7 @@ export function buildReport(
     monthly,
     historyEstimated,
     refreshError: null,
+    xerjBaseline: XERJ_BASELINE_META,
   };
 }
 

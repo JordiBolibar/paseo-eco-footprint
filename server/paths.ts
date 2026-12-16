@@ -15,3 +15,10 @@ export const LEDGER_FILE = join(DATA_DIR, "ledger.jsonl");
 
 /** Byte offset per journal file, so old data is never re-parsed. */
 export const OFFSETS_FILE = join(DATA_DIR, "offsets.json");
+
+/** Append-only XERJ search ledger, one JSON object per search call. */
+export const XERJ_LEDGER_FILE = join(DATA_DIR, "xerj.jsonl");
+
+/** Byte offsets and pending MCP intents of the XERJ scan, so a separate
+ * state file keeps a XERJ failure from ever touching the usage capture. */
+export const XERJ_STATE_FILE = join(DATA_DIR, "xerj-state.json");

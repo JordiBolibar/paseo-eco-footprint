@@ -8,12 +8,17 @@ import { scanClaudeSessions } from "./claude";
 import { scanSessions } from "./journals";
 import {
   appendLedger,
+  appendXerjLedger,
   ensureDataDir,
   loadOffsets,
+  loadXerjState,
   readLedger,
+  readXerjLedger,
   saveOffsets,
+  saveXerjState,
   type LedgerEntry,
 } from "./ledger";
+import { scanXerjClaude, scanXerjVibe } from "./xerj";
 import { buildReport, createReportCache, resolveTimezone, type FootprintReport, type ReportCache } from "./report";
 import { DEFAULT_SETTINGS, settingsSchema, type EcoSettings } from "./settings";
 
@@ -103,6 +108,43 @@ export function createFootprintService(server: PluginServerContext): () => void 
       await appendLedger(entries);
     }
     await saveOffsets(offsets);
+    // The XERJ pass is failure-isolated: a bug there must never fail the
+    // usage capture above or set refreshError.
+    try {
+      await runXerjCapture();
+    } catch (error) {
+      console.error(`[eco-footprint] xerj scan failed: ${(error as Error).message}`);
+    }
+  }
+
+  // Scan the journals for XERJ searches not in the xerj ledger yet. First
+  // run (no state file) is a backfill over all history; later runs read only
+  // the tails. Its own state file, so it never shares offsets with the usage
+  // scan and cannot be skipped because those offsets are already at EOF.
+  async function runXerjCapture(): Promise<void> {
+    const state = await loadXerjState();
+    const history = state === null;
+    const offsets = state?.offsets ?? {};
+    const pending = state?.pending ?? {};
+    const windows = state?.windows ?? {};
+    const knownIds = new Set((await readXerjLedger()).map((call) => call.id));
+    const vibe = await scanXerjVibe({
+      offsets,
+      pending,
+      windows,
+      defaultModel: current.defaultModel,
+      modelOverrides,
+      knownIds,
+      history,
+    });
+    const claude = await scanXerjClaude({
+      offsets: vibe.offsets,
+      pending: vibe.pending,
+      knownIds,
+    });
+    const fresh = [...vibe.calls, ...claude.calls].filter((call) => !knownIds.has(call.id));
+    if (fresh.length > 0) await appendXerjLedger(fresh);
+    await saveXerjState({ offsets: claude.offsets, pending: claude.pending, windows: vibe.windows });
   }
 
   function capture(): Promise<void> {
@@ -172,7 +214,7 @@ export function createFootprintService(server: PluginServerContext): () => void 
         capture,
         async () => {
           await ready;
-          return buildReport(await readLedger(), current, zone);
+          return buildReport(await readLedger(), current, zone, await readXerjLedger());
         },
         buildReport([], DEFAULT_SETTINGS, zone),
       );

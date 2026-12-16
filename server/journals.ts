@@ -177,12 +177,14 @@ export async function readNewLines(
   return { lines, nextOffset };
 }
 
-interface SessionMeta {
+export interface SessionMeta {
   model: string | null;
   startMs: number | null;
 }
 
-async function readSessionMeta(sessionDir: string): Promise<SessionMeta> {
+// Exported for the XERJ scan (server/xerj.ts), which resolves the session
+// model the same way the usage scan does.
+export async function readSessionMeta(sessionDir: string): Promise<SessionMeta> {
   try {
     const raw = await readFile(join(sessionDir, "meta.json"), "utf8");
     const meta = JSON.parse(raw) as {

@@ -19,8 +19,8 @@ screen with the methodology behind the numbers.
   kilometres) to feel the scale.
 - **Full screen** (also in the Command Center): longer history, per-model
   breakdown (tokens consumed, energy, CO2e), an efficiency card (energy and
-  CO2e per 1,000 output tokens per model) and a plain-word methodology
-  section.
+  CO2e per 1,000 output tokens per model), a "XERJ savings (estimate)" card,
+  and a plain-word methodology section.
 
 ## How it works
 
@@ -49,6 +49,25 @@ the one Paseo runs in for you, not the daemon's.
 
 Nothing leaves your machine: all data is read locally and the EcoLogits model
 data is compiled into the package.
+
+## XERJ savings (estimate)
+
+Besides the measured footprint, the plugin estimates what XERJ code-search
+queries saved. A separate scan pass over the same journals detects XERJ
+search calls (the `mcp_xerj` tools and `xerj search` in bash), measures the
+tokens each search returned to the agent and the cited files the agent opened
+right after, and stores the raw measurements in
+`~/.paseo/plugin-data/eco-footprint/xerj.jsonl` (its own offsets and pending
+intents live in `xerj-state.json`). The estimate is computed at report time:
+each search is compared against a typical file hunt measured in your own journals
+(median of 213 hunts: 7,300 tokens and 8 read-only tool calls, measured
+2026-12-16), minus what XERJ returned and the follow-up reads. Saved reading is
+shown in tokens only; energy and CO2e count only the avoided model turns
+(about 225 output tokens each, the median of a read-only turn — the p25-p75
+range 114-819 would scale the Wh by about 0.5x to 3.6x), valued with the same
+EcoLogits method as the footprint. It is a counterfactual estimate, shown as
+a range, and never subtracted from the measured footprint. XERJ's own energy
+and the off-machine rerank cost are not counted.
 
 ## Install
 
