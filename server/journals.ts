@@ -63,6 +63,12 @@ const MODEL_ALIASES: Record<string, string> = {
   "mistral-large-4-0": "mistral-large-4",
   "mistral-vibe-cli-latest": "mistral-medium-3.5",
   "devstral-small-latest": "devstral-small",
+  // API-key twins (provider mistral-openai, alias *-api) of the
+  // subscription models (provider mistral): same model behind the second
+  // access type, merged so the consumption is not split over two rows.
+  "mistral-large-4-api": "mistral-large-4",
+  "mistral-medium-latest": "mistral-medium-3.5",
+  "mistral-medium-latest-api": "mistral-medium-3.5",
 };
 
 // A trailing -YYYYMMDD is a dated checkpoint of the same model

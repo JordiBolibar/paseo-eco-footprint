@@ -748,8 +748,10 @@ export function estimateXerj(
       );
       const avoidedCalls = Math.max(0, HUNT_BASELINE.calls[key] - 1 - call.followReads);
       estimate.avoidedCalls[key] += avoidedCalls;
+      // Re-canonicalize at read time too: rows written before an alias was
+      // added still merge into the same model, like the usage ledger.
       const impacts = computeModelImpacts(
-        call.model,
+        canonicalModel(call.model),
         avoidedCalls * OUTPUT_TOKENS_PER_AVOIDED_CALL,
         settings,
         zone,
